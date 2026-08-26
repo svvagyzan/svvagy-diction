@@ -9,7 +9,7 @@ function getApiKeys(): string[] {
   return envKeys.split(',').map((k) => k.trim()).filter(Boolean);
 }
 
-const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const FALLBACK_MODELS = ['gemini-3.6-flash'];
 
 export async function POST(req: NextRequest) {
   try {
@@ -120,7 +120,7 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
 
     return NextResponse.json(responseData);
   } catch (error: any) {
-    console.error('Final Error in /api/check-grammar:', error);
+    console.error('Error in /api/check-grammar route:', error);
     return NextResponse.json(
       { error: 'Gagal memproses teks. Silakan periksa status API Key di Vercel.' },
       { status: 500 }

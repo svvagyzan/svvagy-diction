@@ -9,7 +9,7 @@ function getApiKeys(): string[] {
   return envKeys.split(',').map((k) => k.trim()).filter(Boolean);
 }
 
-const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const FALLBACK_MODELS = ['gemini-3.6-flash'];
 
 export async function POST(req: NextRequest) {
   try {
@@ -73,7 +73,7 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
     }
 
     if (!responseText) {
-      throw lastError || new Error('Semua pemanggilan API gagal.');
+      throw lastError || new Error('Semua API Key gagal merespons.');
     }
 
     const parsedData = JSON.parse(responseText);
