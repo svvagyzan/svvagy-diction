@@ -85,13 +85,17 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
             break outerLoop;
           }
         } catch (err: any) {
+          console.warn(`Key ${apiKey.substring(0, 8)}... Error status ${err?.status || 'Unknown'}: ${err?.message}. Mencoba key berikutnya...`);
           lastError = err;
+          if (err?.status === 401 || err?.status === 403) {
+            break;
+          }
         }
       }
     }
 
     if (!responseText) {
-      throw lastError || new Error('Semua pemanggilan API gagal.');
+      throw lastError || new Error('Semua API Key gagal merespons.');
     }
 
     const parsedData = JSON.parse(responseText);
@@ -116,9 +120,9 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
 
     return NextResponse.json(responseData);
   } catch (error: any) {
-    console.error('Error in /api/check-grammar route:', error);
+    console.error('Final Error in /api/check-grammar:', error);
     return NextResponse.json(
-      { error: 'Gagal memproses teks. Silakan coba lagi.' },
+      { error: 'Gagal memproses teks. Silakan periksa status API Key di Vercel.' },
       { status: 500 }
     );
   }
