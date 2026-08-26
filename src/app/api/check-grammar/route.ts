@@ -1,6 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 
+const responseCache = new Map<string, { data: any; timestamp: number }>();
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+function getApiKeys(): string[] {
+  const envKeys = process.env.GEMINI_API_KEYS || process.env.GEMINI_API_KEY || '';
+  return envKeys.split(',').map((k) => k.trim()).filter(Boolean);
+}
+
+const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
 export async function POST(req: NextRequest) {
   try {
     const { text, accent } = await req.json();
@@ -12,15 +22,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const cacheKey = `grammar:${accent || 'en-US'}:${text.trim()}`;
+    const cached = responseCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      return NextResponse.json(cached.data);
+    }
+
+    const apiKeys = getApiKeys();
+    if (apiKeys.length === 0) {
       return NextResponse.json(
-        { error: 'GEMINI_API_KEY tidak ditemukan di .env.local server.' },
+        { error: 'GEMINI_API_KEYS belum dikonfigurasi di server.' },
         { status: 500 }
       );
     }
-
-    const ai = new GoogleGenAI({ apiKey });
 
     const prompt = `You are an expert grammar and linguistic editor specializing in standard "${accent || 'en-US'}" regional dialect.
 Analyze the following text for spelling, grammar, punctuation, dialect consistency, and style issues.
@@ -50,18 +64,39 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
   }
 }`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-3.6-flash',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
+    const shuffledKeys = [...apiKeys].sort(() => Math.random() - 0.5);
+    let lastError: any = null;
+    let responseText = '';
 
-    const jsonText = response.text || '{}';
-    const parsedData = JSON.parse(jsonText);
+    outerLoop: for (const apiKey of shuffledKeys) {
+      const ai = new GoogleGenAI({ apiKey });
 
-    return NextResponse.json({
+      for (const modelName of FALLBACK_MODELS) {
+        try {
+          const result = await ai.models.generateContent({
+            model: modelName,
+            contents: prompt,
+            config: { responseMimeType: 'application/json' },
+          });
+
+          if (result.text) {
+            responseText = result.text;
+            lastError = null;
+            break outerLoop;
+          }
+        } catch (err: any) {
+          lastError = err;
+        }
+      }
+    }
+
+    if (lastError && !responseText) {
+      throw lastError;
+    }
+
+    const parsedData = JSON.parse(responseText);
+
+    const responseData = {
       originalText: text,
       correctedText: parsedData.correctedText || text,
       issues: parsedData.issues || [],
@@ -75,11 +110,15 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
       },
       accent: accent || 'en-US',
       timestamp: Date.now(),
-    });
+    };
+
+    responseCache.set(cacheKey, { data: responseData, timestamp: Date.now() });
+
+    return NextResponse.json(responseData);
   } catch (error: any) {
     console.error('Error in /api/check-grammar route:', error);
     return NextResponse.json(
-      { error: error?.message || 'Terjadi kesalahan saat menghubungi API Gemini.' },
+      { error: 'Server sedang padat. Silakan coba beberapa detik lagi.' },
       { status: 500 }
     );
   }
