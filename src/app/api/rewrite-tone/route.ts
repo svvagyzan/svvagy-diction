@@ -9,7 +9,7 @@ function getApiKeys(): string[] {
   return envKeys.split(',').map((k) => k.trim()).filter(Boolean);
 }
 
-const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const FALLBACK_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     const apiKeys = getApiKeys();
     if (apiKeys.length === 0) {
       return NextResponse.json(
-        { error: 'GEMINI_API_KEYS belum dikonfigurasi di server.' },
+        { error: 'GEMINI_API_KEYS belum dikonfigurasi di Vercel.' },
         { status: 500 }
       );
     }
@@ -61,7 +61,7 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
             config: { responseMimeType: 'application/json' },
           });
 
-          if (result.text) {
+          if (result && result.text) {
             responseText = result.text;
             lastError = null;
             break outerLoop;
@@ -72,8 +72,8 @@ Respond EXCLUSIVELY with a valid JSON object matching this exact structure:
       }
     }
 
-    if (lastError && !responseText) {
-      throw lastError;
+    if (!responseText) {
+      throw lastError || new Error('Semua pemanggilan API gagal.');
     }
 
     const parsedData = JSON.parse(responseText);
